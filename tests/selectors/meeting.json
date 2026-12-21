@@ -1,0 +1,14 @@
+{
+  "description": "Named selectors of the video meeting steps (@webship-js/jitsi-meet-steps). A project sets its own in worldParameters.selectors.css under the same names; the steps read these only where the app names nothing a person reads.",
+  "css": {
+    "meeting stage": "#videospace",
+    "toolbar": "#new-toolbox",
+    "meeting name": "[class$=\"-roomName\"], .subject-text--content",
+    "participants pane": "#participants-pane",
+    "chat message": ".chatmessage",
+    "chat message sender": ".display-name",
+    "chat message text": ".usermessage",
+    "participant name": "[class$=\"-nameContainer\"] > [class$=\"-name\"]",
+    "own picture": "#localVideoContainer"
+  }
+}
