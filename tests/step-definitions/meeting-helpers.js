@@ -435,7 +435,7 @@ async function toolbarButtons(world) {
  * does not restart while the toolbar shows, so a mouse press can lose the button as it slides; the keyboard reaches the
  * control wherever the toolbar is. A failure says why, in plain words.
  *
- * webship-js's clickLocator() presses with the mouse only; webship/webship-js#802 proposes a keyboard press of its own.
+ * webship-js's clickLocator() presses with the mouse only; webship/webship-js#803 proposes a keyboard press of its own.
  *
  * @param {object} world - The cucumber World.
  * @param {import('playwright').Locator} control - The control.
@@ -719,19 +719,22 @@ After(async function () {
   const pages = state ? [...state.people.values()].map((p) => p.page) : [this.page];
   for (const page of pages) {
     if (!page || page.isClosed()) continue;
-    const button = page.getByRole('button', { name: 'Leave the meeting', exact: true });
+    const button = page.getByRole('button', { name: 'Leave the meeting', exact: true, includeHidden: true });
     const inMeetingNow = page.getByRole('button', { name: /^(Open participants panel|Close participants pane)/, includeHidden: true });
     if (!await inMeetingNow.count()) continue;
     try {
       // The person's browser comes to the front, as when the steps switch to the person.
       await page.bringToFront();
-      // A menu left open (a participant's menu, the more actions menu) holds the keyboard: Escape closes it.
+      // A menu left open (a participant's menu, the more actions menu) holds the keyboard: Escape closes it. A dialog
+      // left open (the security options, the settings) is closed with its own button.
       await page.keyboard.press('Escape');
-      // A dialog left open (the security options, the settings) keeps the mouse from the meeting: close it first.
       const open = page.getByRole('dialog').getByRole('button', { name: 'Close dialog', exact: true });
-      if (await open.count()) {
-        await open.first().click({ timeout: waitBudget(this, 'lookup') });
+      if (await open.count()) await open.first().click({ timeout: waitBudget(this, 'lookup') });
+      try {
         await page.getByRole('dialog').first().waitFor({ state: 'detached', timeout: waitBudget(this, 'step') });
+      } catch (e) {
+        // A dialog that stays does not stop the leaving below; anything else does.
+        if (!isTimeout(e)) throw e;
       }
       await wakeToolbar({ page, __selectorsCss: this.__selectorsCss }, button);
       await button.press('Enter', { timeout: waitBudget(this, 'step') });

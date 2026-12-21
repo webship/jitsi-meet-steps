@@ -26,7 +26,8 @@ Cucumber-js. The pack covers what people do in a meeting, each in a browser of t
 
 Several people in one scenario: `When I switch to the person "Sam"` opens a browser of Sam's own (a new browser
 context, with its own storage, as on another computer) and acts there; switching back to `"Hana"` acts in Hana's
-browser again (webship/webship-js#801 proposes people in webship-js itself). The camera and the microphone are the browser's own fake devices (a test pattern and a tone).
+browser again (webship/webship-js#801 proposes people in webship-js itself). The camera and the microphone are the
+browser's own fake devices (a test pattern and a tone).
 
 Each step waits for what a person waits for (the meeting letting the person in, the host's sign-in, the toolbar
 sliding in, the switch of the lobby, a message arriving), through webship-js's own helpers. No step waits on the clock.
@@ -255,11 +256,16 @@ when it fails.
 
 ## What the app does that a suite meets
 
-- The toolbar, and the bar with the meeting's name, slide away while the mouse rests; the steps move the mouse over
-  the meeting first, as a person does, and wait until the button is in the window.
+- The toolbar, and the bar with the meeting's name, slide away a few seconds after the mouse last moved, on a timer
+  the app does not restart while they show. The steps move the mouse over the meeting first, as a person does, then
+  press a toolbar control as a keyboard user does (it takes the focus, Enter presses it), which works wherever the
+  toolbar is (webship/webship-js#803 proposes that press in webship-js).
 - A participant's row shows its buttons (Admit, Mute, the row's menu) while the mouse is over it.
-- A host becomes the meeting's moderator a moment after joining: the security options draw the lobby and the password
-  then.
+- A host becomes the meeting's moderator a moment after joining (the "Moderator" mark of the person's own picture):
+  the host steps wait for it, and the security options draw the lobby and the password then.
+- A participant's "Mute" shows once the person's microphone has reached the meeting.
+- An open dialog hides the rest of the page from assistive technology; after a scenario the pack closes it, then leaves
+  the meeting and waits for the start page (the app has hung up then).
 - The lobby's switch turns once the server has turned the lobby on or off, a moment after the click.
 - A guest who comes before the host waits ("Waiting for a moderator…") and is let in when the host joins.
 - A poll's results show to a person who voted.
