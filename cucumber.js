@@ -88,7 +88,8 @@ module.exports = {
       },
       // The settings of this pack:
       //   joinWait  how long a step waits for a meeting to let a person in (the server starts the meeting, signs the
-      //             host in, checks a password), in milliseconds; kept below the step timeout (MEETING_JOIN_WAIT wins).
+      //             host in, checks a password) or for a person's microphone to reach the others, in milliseconds;
+      //             kept below the step timeout (MEETING_JOIN_WAIT wins).
       meeting: {
         joinWait: Number(process.env.MEETING_JOIN_WAIT) || 30000,
       },

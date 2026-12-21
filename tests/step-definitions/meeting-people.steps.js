@@ -173,9 +173,14 @@ When(/^(?:I |we )*(?:(mute) "([^"]+)"|make "([^"]+)" a (moderator)|(kick) "([^"]
       found: async () => `the pane lists ${h.quoted(await h.listedPeople(this))}`,
     }, { kind: 'step' });
     await row.first().hover({ timeout: h.waitBudget(this, 'lookup') });
-    await h.clickLocator(this.page, row.first().getByRole('button', { name: `Mute ${name}`, exact: true }), `Mute ${name}`, {
-      world: this, hint: 'only a moderator mutes others, and only a person whose microphone is on.',
-    });
+    // The row offers "Mute" once the person's microphone has reached the meeting.
+    const muteButton = row.first().getByRole('button', { name: `Mute ${name}`, exact: true });
+    await h.waitState(this, muteButton, {
+      message: `The participants pane offers no "Mute" for "${name}".`,
+      found: async () => `the row reads "${h.clean(await row.first().innerText())}"`,
+      hint: 'only a moderator mutes others, and only a person whose microphone is on; on a slow machine raise worldParameters.meeting.joinWait (MEETING_JOIN_WAIT).',
+    }, { kind: h.joinWait(this) });
+    await h.clickLocator(this.page, muteButton, `Mute ${name}`, { world: this });
     // Once the person is muted, the row's quick action is the next one ("Stop video"), no longer "Mute".
     await h.waitState(this, row.getByRole('button', { name: `Mute ${name}`, exact: true }).filter({ hasNotText: /^\s*Mute\s*$/ }), {
       message: `"${name}" was not muted.`,

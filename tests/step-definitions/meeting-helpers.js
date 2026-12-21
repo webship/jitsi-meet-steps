@@ -26,7 +26,7 @@ const fs = require('fs');
 const { After } = require('@cucumber/cucumber');
 const {
   waitBudget, clickLocator, fillLocator, setChecked, oneVisible, ifShown, failure, isTimeout, excerpt, eventually,
-  gotoUrl, resolveUrl, resolveUser, pageTextLocator, pollPage,
+  gotoUrl, resolveUrl, resolveUser, pageTextLocator, pollPage, humanize,
 } = require('webship-js/tests/step-definitions/webship');
 
 /** The selector preset of this pack: names a project may set to its own selectors in worldParameters.selectors.css. */
@@ -407,9 +407,12 @@ async function wakeToolbar(world, target) {
   await world.page.mouse.move(x + 40, y + 24, { steps: 4 });
   // The toolbar slides in from below the page: wait until the button (or the toolbar) is whole in the window.
   const element = target ? await target.first().elementHandle({ timeout: waitBudget(world, 'lookup') }) : null;
+  // Shown is what the app says (its toolbar carries the class "visible"; a toolbar that is sliding away has lost it),
+  // and the button whole in the window (the slide-in is over).
   const inView = await pollPage(world.page, ([el, css]) => {
-    const node = el || document.querySelector(css);
-    if (!node) return false;
+    const bar = document.querySelector(css);
+    const node = el || bar;
+    if (!bar || !node || !bar.classList.contains('visible')) return false;
     const r = node.getBoundingClientRect();
     return r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight + 1;
   }, [element, sel(world, 'toolbar')], waitBudget(world, 'lookup'));
@@ -427,7 +430,31 @@ async function toolbarButtons(world) {
 }
 
 /**
- * Presses a button of the toolbar by its name (a RegExp or a whole text), moving the mouse over the meeting first.
+ * Presses a control of the meeting's toolbar (or of its "More actions" menu) as a keyboard user does: the control takes
+ * the focus and Enter presses it. The toolbar slides away a few seconds after the mouse last moved, on a timer the app
+ * does not restart while the toolbar shows, so a mouse press can lose the button as it slides; the keyboard reaches the
+ * control wherever the toolbar is. A failure says why, in plain words.
+ *
+ * webship-js's clickLocator() presses with the mouse only; webship/webship-js#802 proposes a keyboard press of its own.
+ *
+ * @param {object} world - The cucumber World.
+ * @param {import('playwright').Locator} control - The control.
+ * @param {string} label - The name for a message.
+ */
+async function pressControl(world, control, label) {
+  const target = await oneVisible(control);
+  try {
+    await target.first().press('Enter', { timeout: waitBudget(world, 'lookup') });
+  } catch (e) {
+    throw failure(world.page, `Could not press "${label}": ${isTimeout(e) ? 'it did not take the focus' : humanize(e)}.`, {
+      found: await describeStanding(world),
+      hint: 'a dialog over the meeting keeps the toolbar from the keyboard: close it first.',
+    });
+  }
+}
+
+/**
+ * Presses a button of the toolbar by its name (a RegExp or a whole text).
  *
  * @param {object} world - The cucumber World.
  * @param {string|RegExp} name - The button's accessible name.
@@ -440,13 +467,10 @@ async function pressToolbar(world, name, label) {
     found: async () => `the buttons ${quoted(await toolbarButtons(world))}`,
     hint: 'a meeting\'s toolbar shows once the person is in it: When I join the meeting "…" as "…"',
   }, { state: 'attached' });
-  if (!await wakeToolbar(world, await oneVisible(button))) {
-    throw failure(world.page, `The toolbar did not show when the mouse moved over the meeting, so "${label}" could not be pressed.`, {
-      found: await describeStanding(world),
-      hint: 'a dialog or a pane over the meeting keeps the mouse from it: close it first.',
-    });
-  }
-  await clickLocator(world.page, button, label, { world });
+  // The mouse moves over the meeting first, as a person's does: the toolbar shows, and so do the menus some of its
+  // buttons open ("More actions", the leave menu). The press itself is the keyboard's (see pressControl).
+  await wakeToolbar(world, await oneVisible(button));
+  await pressControl(world, button, label);
 }
 
 /** The button of the "More actions" menu by its name, opening the menu first. */
@@ -462,8 +486,8 @@ async function chooseMoreAction(world, name) {
     message: `The "More actions" menu has no "${name}".`,
     found: async () => `the menu offers ${quoted(await menu.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.textContent.trim())))}`,
     hint: 'name an item as its button names it, letter case included: "Security options", "Open settings".',
-  });
-  await clickLocator(world.page, item, name, { world });
+  }, { state: 'attached' });
+  await pressControl(world, item, name);
 }
 
 /** The devices a person turns on and off: the toolbar's buttons for each state. */
@@ -512,6 +536,8 @@ async function openParticipants(world) {
     message: 'The participants pane did not open.',
     found: () => describeStanding(world),
   }, { state: 'attached' });
+  // The pane slides in: its rows are where a person points once it has settled.
+  await world.smartSettle();
 }
 
 /** The person's row of the participants pane (or of its lobby list) by the person's name (its name, whole). */
@@ -676,7 +702,7 @@ async function pressLeave(world, choice) {
     found: () => describeStanding(world),
   }, { state: 'attached', kind: 'step' });
   if (await menu.count()) {
-    await clickLocator(world.page, menu.getByRole('button', { name: choice, exact: true }), choice, { world });
+    await pressControl(world, menu.getByRole('button', { name: choice, exact: true }), choice);
   } else if (choice !== 'Leave meeting') {
     throw failure(world.page, `The meeting did not offer "${choice}".`, {
       found: 'leaving did not ask (the person is the only one in it, or no moderator)',
@@ -697,6 +723,10 @@ After(async function () {
     const inMeetingNow = page.getByRole('button', { name: /^(Open participants panel|Close participants pane)/, includeHidden: true });
     if (!await inMeetingNow.count()) continue;
     try {
+      // The person's browser comes to the front, as when the steps switch to the person.
+      await page.bringToFront();
+      // A menu left open (a participant's menu, the more actions menu) holds the keyboard: Escape closes it.
+      await page.keyboard.press('Escape');
       // A dialog left open (the security options, the settings) keeps the mouse from the meeting: close it first.
       const open = page.getByRole('dialog').getByRole('button', { name: 'Close dialog', exact: true });
       if (await open.count()) {
@@ -704,11 +734,11 @@ After(async function () {
         await page.getByRole('dialog').first().waitFor({ state: 'detached', timeout: waitBudget(this, 'step') });
       }
       await wakeToolbar({ page, __selectorsCss: this.__selectorsCss }, button);
-      await button.click({ timeout: waitBudget(this, 'step') });
+      await button.press('Enter', { timeout: waitBudget(this, 'step') });
       const menu = page.getByRole('dialog', { name: 'Leave the meeting', exact: true });
       const out = page.locator('body').filter({ hasNot: inMeetingNow });
       await menu.or(out).first().waitFor({ state: 'attached', timeout: waitBudget(this, 'step') });
-      if (await menu.count()) await menu.getByRole('button', { name: 'Leave meeting', exact: true }).click({ timeout: waitBudget(this, 'lookup') });
+      if (await menu.count()) await menu.getByRole('button', { name: 'Leave meeting', exact: true }).press('Enter', { timeout: waitBudget(this, 'lookup') });
       // The app has hung up once it shows the start page again; a browser closed before that leaves its person in
       // the meeting until the server times the connection out.
       await page.getByRole('textbox', { name: 'Enter room name', exact: true }).waitFor({ state: 'visible', timeout: waitBudget(this, 'page') });
@@ -729,7 +759,7 @@ module.exports = {
   people, currentPerson, namePerson, switchPerson,
   roomBox, openStart, nameBox, roomPath, openMeeting, participantsButton, waitingDialog, passwordDialog, knockingHeading,
   notices, standing, describeStanding, joinFromScreen, inMeeting, becomeModerator, logInAsHost,
-  stage, wakeToolbar, toolbarButtons, pressToolbar, chooseMoreAction, DEVICES, deviceState, waitDevice,
+  stage, wakeToolbar, toolbarButtons, pressControl, pressToolbar, chooseMoreAction, DEVICES, deviceState, waitDevice,
   participantsPane, openParticipants, personRow, lobbyRow, participantRow, listedPeople, participantCount, rowAction, confirm,
   openChatTab, chatMessages, pollBlock, pollQuestions,
   securityDialog, settingsTab, ownName, pressLeave,

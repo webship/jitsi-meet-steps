@@ -139,7 +139,8 @@ worldParameters: {
   // The waits of the pack's steps, in milliseconds: an element about to be used, what a step waits to see after an
   // action, a page to load. WEBSHIP_WAIT_LOOKUP, WEBSHIP_WAIT_STEP and WEBSHIP_WAIT_PAGE win.
   timeouts: { lookup: 5000, step: 15000, page: 30000 },
-  // How long a step waits for a meeting to let a person in, in milliseconds (MEETING_JOIN_WAIT wins).
+  // How long a step waits for a meeting to let a person in, or for a person's microphone to reach the others, in
+  // milliseconds (MEETING_JOIN_WAIT wins).
   meeting: { joinWait: 30000 },
   // … webship-js's own parameters (minWaitTime, screenshot …)
 },
