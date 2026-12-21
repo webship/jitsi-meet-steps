@@ -407,12 +407,16 @@ async function wakeToolbar(world, target) {
   await world.page.mouse.move(x + 40, y + 24, { steps: 4 });
   // The toolbar slides in from below the page: wait until the button (or the toolbar) is whole in the window.
   const element = target ? await target.first().elementHandle({ timeout: waitBudget(world, 'lookup') }) : null;
-  return pollPage(world.page, ([el, css]) => {
+  const inView = await pollPage(world.page, ([el, css]) => {
     const node = el || document.querySelector(css);
     if (!node) return false;
     const r = node.getBoundingClientRect();
     return r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight + 1;
   }, [element, sel(world, 'toolbar')], waitBudget(world, 'lookup'));
+  // The mouse rests on the button then, as a person's does before a click: the toolbar stays while the mouse is on it.
+  const at = inView && element ? await element.boundingBox() : null;
+  if (at) await world.page.mouse.move(at.x + at.width * 0.5, at.y + at.height * 0.5, { steps: 2 });
+  return inView;
 }
 
 /** The buttons of the toolbar, for a message. */
