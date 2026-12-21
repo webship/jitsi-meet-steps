@@ -1,0 +1,111 @@
+# The video meeting server as services of the DDEV project, written by the build script into
+# .ddev/docker-compose.meet.yaml with its release in place of @APP_VERSION@, the cap in place of @MEMORY_LIMIT@, the
+# project's address in place of @PUBLIC_URL@ and two passwords of its own (made at each build, never kept in the
+# repository) in place of @FOCUS_PASSWORD@ and @BRIDGE_PASSWORD@.
+#
+#   meetweb      the web app (its official "web" image: nginx on port 8000 serving the meeting page, its config.js, and the XMPP
+#                connection over a websocket to meetxmpp); the web container's nginx sends the project's address to it
+#   meetxmpp     the XMPP server (official "prosody" image): the accounts of the hosts, the rooms, the chat
+#   meetfocus    the conference focus (official "jicofo" image): it starts a meeting, picks its moderators, and asks
+#                the bridge for the media of each participant
+#   meetbridge   the video bridge (official "jvb" image): the media, over UDP 10000 on the project's network address
+#                (a browser on the same machine reaches it there); no STUN server is asked, so it never calls out
+#
+# The meeting needs a host: a room starts only once an account of the XMPP server joins it ("I am the host"); a guest
+# who comes first waits for the host. The accounts are made by the build script. Analytics, the third-party requests
+# (gravatar and the like), the welcome page's random names and peer-to-peer calls (which would ask a public STUN
+# server) are off. Each container is capped at @MEMORY_LIMIT@; the two Java services size their heap below it.
+services:
+  meetweb:
+    image: ghcr.io/jitsi/web:@APP_VERSION@
+    container_name: ddev-${DDEV_SITENAME}-meetweb
+    restart: "no"
+    environment: &meet-env
+      TZ: UTC
+      PUBLIC_URL: "@PUBLIC_URL@"
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_GUEST_DOMAIN: guest.meet.jitsi
+      XMPP_MUC_DOMAIN: muc.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      XMPP_SERVER: meetxmpp
+      XMPP_PORT: "5222"
+      XMPP_BOSH_URL_BASE: http://meetxmpp:5280
+      JVB_XMPP_SERVER: meetxmpp
+      JICOFO_AUTH_PASSWORD: "@FOCUS_PASSWORD@"
+      JVB_AUTH_PASSWORD: "@BRIDGE_PASSWORD@"
+      ENABLE_AUTH: "1"
+      ENABLE_GUESTS: "1"
+      AUTH_TYPE: internal
+      ENABLE_LOBBY: "1"
+      ENABLE_PREJOIN_PAGE: "1"
+      ENABLE_WELCOME_PAGE: "1"
+      ENABLE_BREAKOUT_ROOMS: "1"
+      ENABLE_P2P: "false"
+      ENABLE_THIRD_PARTY_REQUESTS: "false"
+      ENABLE_LETSENCRYPT: "0"
+      ENABLE_HTTP_REDIRECT: "0"
+      DISABLE_HTTPS: "1"
+      DISABLE_DEEP_LINKING: "true"
+      DEFAULT_LANGUAGE: en
+      JVB_DISABLE_STUN: "1"
+      JVB_ADVERTISE_PRIVATE_CANDIDATES: "true"
+      COLIBRI_REST_ENABLED: "true"
+      JICOFO_ENABLE_REST: "1"
+      JICOFO_MAX_MEMORY: 512m
+      VIDEOBRIDGE_MAX_MEMORY: 512m
+      SENTRY_DSN: "0"
+    expose:
+      - "8000"
+    mem_limit: @MEMORY_LIMIT@
+    memswap_limit: @MEMORY_LIMIT@
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+  meetxmpp:
+    image: ghcr.io/jitsi/prosody:@APP_VERSION@
+    container_name: ddev-${DDEV_SITENAME}-meetxmpp
+    restart: "no"
+    environment: *meet-env
+    expose:
+      - "5222"
+      - "5280"
+      - "5347"
+    mem_limit: @MEMORY_LIMIT@
+    memswap_limit: @MEMORY_LIMIT@
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+    volumes:
+      - meet-accounts:/var/lib/prosody
+  meetfocus:
+    image: ghcr.io/jitsi/jicofo:@APP_VERSION@
+    container_name: ddev-${DDEV_SITENAME}-meetfocus
+    restart: "no"
+    environment: *meet-env
+    expose:
+      - "8888"
+    mem_limit: @MEMORY_LIMIT@
+    memswap_limit: @MEMORY_LIMIT@
+    depends_on:
+      - meetxmpp
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+  meetbridge:
+    image: ghcr.io/jitsi/jvb:@APP_VERSION@
+    container_name: ddev-${DDEV_SITENAME}-meetbridge
+    restart: "no"
+    environment: *meet-env
+    expose:
+      - "8080"
+      - "10000/udp"
+    mem_limit: @MEMORY_LIMIT@
+    memswap_limit: @MEMORY_LIMIT@
+    depends_on:
+      - meetxmpp
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+volumes:
+  meet-accounts:

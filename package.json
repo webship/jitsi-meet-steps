@@ -1,0 +1,71 @@
+{
+  "name": "@webship-js/jitsi-meet-steps",
+  "version": "2.0.0",
+  "description": "Cucumber step definitions for the video meeting server Jitsi Meet, a pack for webship-js (Playwright and Cucumber): the start page and its room name, the screen before a meeting (name, camera and microphone), joining, the host's sign-in and the guest who waits for the host, the toolbar (microphone, camera, tile view, raise hand), the chat, the participants pane, the security options (lobby, password), the settings, a second participant in the same scenario, and leaving, all waited on through the app's own signals. Media comes from the browser's fake camera and microphone; the suite keeps nothing on the server.",
+  "main": "tests/step-definitions/meeting-helpers.js",
+  "files": [
+    "tests/step-definitions/",
+    "tests/features/",
+    "tests/selectors/",
+    "site/",
+    "assets/logo.svg",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "cucumber-js --config cucumber.js",
+    "test:dry": "cucumber-js --config cucumber.js --dry-run",
+    "test:examples": "node tests/check-examples.js",
+    "test:paths": "node tests/check-paths.js",
+    "test:must-fail": "node tests/check-must-fail.js",
+    "test:chromium": "BROWSER=chromium cucumber-js --config cucumber.js",
+    "test:headed": "HEADLESS=false cucumber-js --config cucumber.js",
+    "generate-reports": "generate-reports",
+    "test:fast": "SLOW_MO=0 cucumber-js --config cucumber.js"
+  },
+  "keywords": [
+    "webship-js",
+    "jitsi-meet",
+    "video-meeting",
+    "video-conference",
+    "webrtc",
+    "cucumber",
+    "cucumber-js",
+    "playwright",
+    "bdd",
+    "gherkin",
+    "step-definitions",
+    "e2e-testing"
+  ],
+  "author": "Webship.co",
+  "funding": {
+    "type": "individual",
+    "url": "https://webship.co/sponsor"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webship/jitsi-meet-steps.git"
+  },
+  "bugs": {
+    "url": "https://github.com/webship/jitsi-meet-steps/issues"
+  },
+  "homepage": "https://github.com/webship/jitsi-meet-steps#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">= 24.0"
+  },
+  "peerDependencies": {
+    "webship-js": "^2.0.22"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.0",
+    "webship-js": "^2.0.22"
+  },
+  "overrides": {
+    "@cucumber/cucumber": "^12"
+  }
+}
